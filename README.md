@@ -1,14 +1,6 @@
-# Microservices System
+# Microservices System - FastAPI + NATS
 
-A small event-driven microservices system built with Python, FastAPI, NATS, and NATS JetStream.
-
-The system consists of:
-
-- API Gateway
-- User Service
-- Notification Service
-
-The User Service and Notification Service communicate through NATS without using REST APIs or WebSockets for inter-service communication.
+> An event-driven microservices system built with Python, FastAPI, NATS, JetStream, MySQL, and JWT.
 
 ---
 
@@ -17,37 +9,45 @@ The User Service and Notification Service communicate through NATS without using
 ```mermaid
 graph TD
     Client[Client / Browser] -->|HTTP| Gateway[API Gateway :8000]
-    Gateway -->|NATS Request/Reply| UserSvc[User Service :8001]
+    Gateway -->|NATS Request-Reply| UserSvc[User Service :8001]
+    UserSvc -->|SQL| MySQL[(MySQL users_db)]
     UserSvc -->|Publish user.created| NATS[NATS + JetStream]
-    NATS -->|events.user.created| Notification[Notification Service]
+    NATS -->|Subscribe| NotifSvc[Notification Service]
+    NotifSvc -->|Welcome Notification| Email[SMTP / Mock]
+
+    style Gateway fill:#f9f,stroke:#333,stroke-width:2px
+    style UserSvc fill:#ccf,stroke:#333,stroke-width:2px
+    style NotifSvc fill:#cfc,stroke:#333,stroke-width:2px
+    style NATS fill:#ffc,stroke:#333,stroke-width:2px
+    style MySQL fill:#fcc,stroke:#333,stroke-width:2px
 ```
 
-### Communication Flow
+## Communication Flow
 
 1. Client sends an HTTP request to the API Gateway.
-2. API Gateway sends the request to the User Service using NATS Request/Reply.
-3. User Service processes the request.
-4. User Service stores the user data.
-5. User Service publishes a `user.created` event.
-6. NATS JetStream stores the event.
-7. Notification Service consumes the event.
-8. Notification Service processes the notification.
-9. The message is acknowledged after successful processing.
+2. API Gateway sends a NATS request to the User Service.
+3. User Service processes the request and stores user data in MySQL.
+4. User Service publishes a `user.created` event.
+5. NATS JetStream delivers the event to the Notification Service.
+6. Notification Service processes the event.
+7. The message is acknowledged after successful processing.
 
 ---
 
-## Technology Stack
+## Tech Stack
 
 | Component | Technology |
 |---|---|
-| Programming Language | Python |
+| Backend | Python 3.10+ |
 | API Framework | FastAPI |
-| ASGI Server | Uvicorn |
-| Message Broker | NATS |
-| Event Streaming | NATS JetStream |
-| Authentication | JWT |
 | Inter-Service Communication | NATS |
-| API Documentation | FastAPI Swagger UI |
+| Reliable Messaging | NATS JetStream |
+| Database | MySQL |
+| Authentication | JWT |
+| Frontend | HTML, CSS, JavaScript |
+| API Server | Uvicorn |
+| Environment Management | python-dotenv |
+| Version Control | Git / GitHub |
 
 ---
 
@@ -58,29 +58,38 @@ microservices-system/
 │
 ├── api-gateway/
 │   └── app/
+│       ├── __init__.py
 │       ├── main.py
-│       ├── routes.py
 │       ├── middleware.py
-│       └── nats_client.py
+│       ├── nats_client.py
+│       └── routes.py
 │
 ├── user-service/
 │   └── app/
+│       ├── __init__.py
+│       ├── handlers.py
 │       ├── main.py
 │       ├── models.py
+│       ├── publisher.py
 │       ├── repository.py
-│       ├── service.py
-│       ├── handlers.py
-│       └── publisher.py
+│       └── service.py
 │
 ├── notification-service/
 │   └── app/
-│       ├── main.py
-│       └── consumer.py
+│       ├── __init__.py
+│       ├── consumer.py
+│       └── main.py
 │
-├── nats.conf
-├── test_register.py
-├── requirements.txt
+├── frontend/
+│   ├── index.html
+│   ├── style.css
+│   └── app.js
+│
+├── .env.example
 ├── .gitignore
+├── nats.conf.example
+├── requirements.txt
+├── test_register.py
 └── README.md
 ```
 
@@ -88,18 +97,25 @@ microservices-system/
 
 ## Prerequisites
 
-Before running the project, install:
+Install the following:
 
-- Python 3.x
+- Python 3.10+
+- MySQL Server
 - NATS Server
 - Git
-- PowerShell on Windows
 
 ---
 
-## Installation
+# Setup
 
-Create a virtual environment:
+## 1. Clone the Repository
+
+```powershell
+git clone https://github.com/Manjunath9346/microservices-system.git
+cd microservices-system
+```
+
+## 2. Create Virtual Environment
 
 ```powershell
 python -m venv venv
@@ -119,51 +135,101 @@ pip install -r requirements.txt
 
 ---
 
-## NATS Configuration
+# Database Configuration
 
-The project uses NATS authentication and JetStream.
+## 3. Start MySQL
 
-The `nats.conf` file contains the NATS configuration.
+On Windows:
 
-Example:
-
-```conf
-port: 4222
-
-authorization {
-    users = [
-        {
-            user: "microservice"
-            password: "MicroService@2026"
-        }
-    ]
-}
-
-jetstream {
-    store_dir: "./nats-data"
-}
+```powershell
+net start MySQL80
 ```
 
-The NATS server runs on:
+Create the database:
 
-```text
-localhost:4222
+```sql
+CREATE DATABASE users_db;
 ```
 
-Do not commit real credentials or secrets to a public repository.
+The User Service uses this database for storing user information.
 
 ---
 
-## Running the Project
+# Environment Configuration
 
-The project requires four terminals:
+The actual `.env` files are intentionally excluded from GitHub.
+
+Create the following files locally:
 
 ```text
-Terminal 1 → NATS Server
-Terminal 2 → User Service
-Terminal 3 → Notification Service
-Terminal 4 → API Gateway
+api-gateway/.env
+user-service/.env
+notification-service/.env
 ```
+
+The repository contains `.env.example` as a reference.
+
+## API Gateway `.env`
+
+```env
+NATS_URL=nats://gateway:gateway123@localhost:4222
+JWT_SECRET=your-super-secret-key-change-this
+```
+
+## User Service `.env`
+
+```env
+NATS_URL=nats://user_service:user123@localhost:4222
+DATABASE_URL=mysql+asyncmy://root:YOUR_MYSQL_PASSWORD@localhost:3306/users_db
+JWT_SECRET=your-super-secret-key-change-this
+```
+
+Replace `YOUR_MYSQL_PASSWORD` with your actual MySQL password.
+
+## Notification Service `.env`
+
+```env
+NATS_URL=nats://notification:notif123@localhost:4222
+SMTP_MOCK=true
+```
+
+---
+
+# NATS Configuration
+
+The actual `nats.conf` file is excluded from GitHub because it contains authentication credentials.
+
+The repository contains:
+
+```text
+nats.conf.example
+```
+
+Create the actual configuration file locally:
+
+```text
+nats.conf
+```
+
+Example configuration:
+
+```conf
+jetstream: enabled
+
+authorization {
+  users: [
+    {user: "gateway", password: "gateway123"}
+    {user: "user_service", password: "user123"}
+    {user: "notification", password: "notif123"}
+  ]
+}
+```
+
+---
+
+# Running the Project
+
+The system requires four terminals.
 
 ---
 
@@ -174,13 +240,19 @@ Navigate to the directory containing `nats-server.exe`.
 Example:
 
 ```powershell
-cd "C:\Users\sanka\Downloads\nats-server-v2.14.4-windows-amd64\nats-server-v2.14.4-windows-amd64"
+cd "C:\path\to\nats-server"
 ```
 
-Start NATS using the project's configuration:
+Start NATS using the project configuration:
 
 ```powershell
-.\nats-server.exe -c "C:\Users\sanka\Desktop\Internshala Assignments\microservices-system\nats.conf"
+.\nats-server.exe -c "C:\path\to\microservices-system\nats.conf"
+```
+
+NATS runs on:
+
+```text
+localhost:4222
 ```
 
 Expected output:
@@ -196,28 +268,38 @@ Keep this terminal running.
 
 ## Terminal 2 - User Service
 
-Open a new PowerShell terminal:
+Open a new PowerShell terminal.
+
+Navigate to the project:
 
 ```powershell
-cd "C:\Users\sanka\Desktop\Internshala Assignments\microservices-system"
+cd "C:\path\to\microservices-system"
+```
+
+Activate the virtual environment:
+
+```powershell
 venv\Scripts\Activate.ps1
+```
+
+Navigate to the User Service:
+
+```powershell
 cd user-service
 ```
 
-Start the User Service:
+Start the service:
 
 ```powershell
 uvicorn app.main:app --host 127.0.0.1 --port 8001
 ```
 
-Expected output:
+Expected output includes:
 
 ```text
 Database tables ready
 NATS Stream 'EVENTS' ready
 User Service listening on 'user.register'
-Application startup complete.
-Uvicorn running on http://127.0.0.1:8001
 ```
 
 Keep this terminal running.
@@ -226,21 +308,27 @@ Keep this terminal running.
 
 ## Terminal 3 - Notification Service
 
-Open another PowerShell terminal:
+Open another PowerShell terminal.
+
+Navigate to the project:
 
 ```powershell
-cd "C:\Users\sanka\Desktop\Internshala Assignments\microservices-system"
+cd "C:\path\to\microservices-system"
+```
+
+Activate the virtual environment:
+
+```powershell
 venv\Scripts\Activate.ps1
+```
+
+Navigate to the Notification Service:
+
+```powershell
 cd notification-service
 ```
 
-Set the NATS connection URL:
-
-```powershell
-$env:NATS_URL="nats://microservice:MicroService@2026@localhost:4222"
-```
-
-Start the Notification Service:
+Start the service:
 
 ```powershell
 python -m app.main
@@ -254,18 +342,14 @@ Expected output:
 ✅ Listening for events.user.created
 ```
 
-When a user is registered, the service should display:
+When a user is registered, the Notification Service should display:
 
 ```text
 📩 User event received:
-{
-    "event_type": "user.created",
-    "user_id": "...",
-    "email": "user@example.com",
-    "timestamp": "..."
-}
+{'event_type': 'user.created', ...}
 
 📧 Sending welcome notification to user@example.com
+
 ✅ Message acknowledged
 ```
 
@@ -275,21 +359,27 @@ Keep this terminal running.
 
 ## Terminal 4 - API Gateway
 
-Open another PowerShell terminal:
+Open another PowerShell terminal.
+
+Navigate to the project:
 
 ```powershell
-cd "C:\Users\sanka\Desktop\Internshala Assignments\microservices-system"
+cd "C:\path\to\microservices-system"
+```
+
+Activate the virtual environment:
+
+```powershell
 venv\Scripts\Activate.ps1
+```
+
+Navigate to the API Gateway:
+
+```powershell
 cd api-gateway
 ```
 
-Set the NATS connection URL:
-
-```powershell
-$env:NATS_URL="nats://microservice:MicroService@2026@localhost:4222"
-```
-
-Start the API Gateway:
+Start the gateway:
 
 ```powershell
 uvicorn app.main:app --host 127.0.0.1 --port 8000
@@ -298,204 +388,277 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 Expected output:
 
 ```text
-Gateway connected to NATS
+✅ Gateway connected to NATS
 Application startup complete.
 Uvicorn running on http://127.0.0.1:8000
 ```
 
+Keep this terminal running.
+
 ---
 
-## API Documentation
+# Frontend
 
-Interactive Swagger documentation is available at:
+The frontend is located in:
+
+```text
+frontend/
+```
+
+It contains:
+
+```text
+frontend/
+├── index.html
+├── style.css
+└── app.js
+```
+
+Open `frontend/index.html` using a local development server such as VS Code Live Server.
+
+The frontend connects to:
+
+```text
+http://127.0.0.1:8000
+```
+
+---
+
+# Frontend Features
+
+The web interface provides:
+
+- API Gateway health monitoring
+- User registration
+- User login
+- JWT authentication
+- Protected profile access
+- Logout
+- Notification Service status
+- Last processed event information
+- NATS event subject information
+- Event processing status
+- Microservices architecture overview
+
+---
+
+# API Documentation
+
+After starting the API Gateway, open:
 
 ```text
 http://127.0.0.1:8000/docs
 ```
 
+FastAPI Swagger UI provides interactive API documentation.
+
 ---
 
-## API Endpoints
+# API Endpoints
 
-| Method | Endpoint | Authentication | Description |
+| Endpoint | Method | Description | Authentication |
 |---|---|---|---|
-| GET | `/health` | No | API Gateway health check |
-| POST | `/api/v1/auth/register` | No | Register a new user |
-| POST | `/api/v1/auth/login` | No | Login and receive JWT |
-| GET | `/api/v1/user/profile` | Bearer JWT | Access protected profile |
+| `/api/v1/auth/register` | POST | Register a user | No |
+| `/api/v1/auth/login` | POST | Login and receive JWT | No |
+| `/api/v1/user/profile` | GET | Access protected profile | Yes |
+| `/health` | GET | API Gateway health check | No |
 
 ---
 
-## Health Check
+# Register a User
 
-Request:
+Use:
 
 ```text
-GET /health
+POST /api/v1/auth/register
 ```
-
-Example response:
-
-```json
-{
-    "status": "ok",
-    "service": "api-gateway"
-}
-```
-
----
-
-## Register User
 
 Example:
 
 ```text
-POST /api/v1/auth/register?email=test@example.com&password=TestPassword123
+email = test@example.com
+password = secure123
 ```
 
-Successful response:
+Expected response:
 
 ```json
 {
-    "id": "user-id",
-    "email": "test@example.com"
+  "id": "user-uuid",
+  "email": "test@example.com"
 }
-```
-
-After successful registration, the User Service publishes a `user.created` event.
-
-Expected User Service output:
-
-```text
-📤 Published event for test@example.com
 ```
 
 ---
 
-## Login
+# Login
+
+Use:
+
+```text
+POST /api/v1/auth/login
+```
 
 Example:
 
 ```text
-POST /api/v1/auth/login?email=test@example.com&password=TestPassword123
+email = test@example.com
+password = secure123
 ```
 
-Successful response:
+Expected response:
 
 ```json
 {
-    "access_token": "JWT_TOKEN",
-    "token_type": "bearer"
+  "access_token": "JWT_TOKEN",
+  "token_type": "bearer"
 }
 ```
 
 ---
 
-## Protected Profile
+# Protected Profile
 
-Request:
+Use:
 
 ```text
 GET /api/v1/user/profile
 ```
 
-Authorization:
+Add the JWT token:
 
 ```text
-Authorization: Bearer JWT_TOKEN
+Authorization: Bearer YOUR_ACCESS_TOKEN
 ```
 
-Example response:
+Expected response:
 
 ```json
 {
-    "user_id": "test@example.com",
-    "email": "test@example.com",
-    "message": "Protected data retrieved successfully"
+  "user_id": "test@example.com",
+  "email": "test@example.com",
+  "message": "Protected data retrieved successfully"
 }
 ```
 
 ---
 
-## NATS Communication
+# Health Check
 
-The backend services communicate through NATS.
-
-There is no REST or WebSocket communication between the backend services.
-
-### Request-Reply
-
-The API Gateway communicates with the User Service through NATS Request/Reply:
+Open:
 
 ```text
-Client
-   |
-   | HTTP
-   v
-API Gateway
-   |
-   | NATS Request/Reply
-   v
-User Service
+http://127.0.0.1:8000/health
 ```
 
-### Event-Driven Communication
+Expected response:
 
-After a successful registration:
-
-```text
-User Service
-     |
-     | Publish user.created
-     v
-NATS JetStream
-     |
-     | events.user.created
-     v
-Notification Service
+```json
+{
+  "status": "ok",
+  "service": "api-gateway"
+}
 ```
 
 ---
 
-## NATS Subjects
+# Event Flow
 
-User registration request:
+When a user registers:
+
+```text
+Client
+   |
+   | HTTP POST
+   v
+API Gateway :8000
+   |
+   | NATS Request
+   v
+User Service :8001
+   |
+   | Save User
+   v
+MySQL
+   |
+   | Publish user.created
+   v
+NATS JetStream
+   |
+   | Subscribe
+   v
+Notification Service
+   |
+   | Process Notification
+   v
+Message ACK
+```
+
+---
+
+# NATS Subjects
+
+## User Registration
 
 ```text
 user.register
 ```
 
-User creation event:
+Used for communication between the API Gateway and User Service.
+
+## User Created Event
 
 ```text
 events.user.created
 ```
 
+Used for publishing and consuming user-created events.
+
 ---
 
-## JetStream
+# Security
 
-The User Service creates/uses the `EVENTS` stream.
+The system includes:
 
-The Notification Service uses a durable JetStream consumer:
+- NATS username/password authentication
+- JWT-based API authentication
+- Protected profile endpoint
+- Environment variables for credentials
+- `.env` files excluded from Git
+- `nats.conf` excluded from Git
+- Safe example configuration files
+- CORS configuration for frontend communication
+
+---
+
+# Reliability
+
+NATS JetStream provides persistent event storage.
+
+The Notification Service acknowledges messages only after successful processing.
 
 ```text
-notification-service
+Event Received
+      |
+      v
+Process Event
+      |
+      v
+Successful?
+   /       \
+ Yes       No
+  |         |
+ ACK      No ACK
+  |         |
+  v         v
+Complete   Redelivery
 ```
 
-The consumer processes events and acknowledges messages after successful processing.
-
-Example:
-
-```python
-await msg.ack()
-```
-
-If processing fails, the message is not acknowledged, allowing JetStream to redeliver it.
+This prevents successfully processed messages from being acknowledged before processing is complete.
 
 ---
 
-## Notification Service
+# Notification Service
 
 The Notification Service consumes:
 
@@ -503,104 +666,53 @@ The Notification Service consumes:
 events.user.created
 ```
 
-When a user is created, it processes the event and simulates sending a welcome notification.
+When a new user is created, it receives the event and processes a welcome notification.
 
-Example:
+Example terminal output:
 
 ```text
 📩 User event received:
-{'event_type': 'user.created', 'user_id': '...', 'email': 'user@example.com'}
+{
+  "event_type": "user.created",
+  "user_id": "...",
+  "email": "user@example.com",
+  "timestamp": "..."
+}
 
 📧 Sending welcome notification to user@example.com
 
 ✅ Message acknowledged
 ```
 
-The notification is currently simulated/logged rather than sent through an external email provider.
+The current implementation uses a mock notification flow through:
+
+```env
+SMTP_MOCK=true
+```
 
 ---
 
-## Security
+# Database
 
-### NATS Authentication
-
-NATS requires authenticated clients using the credentials configured in `nats.conf`.
-
-Services connect using the NATS URL:
+Database:
 
 ```text
-nats://microservice:<password>@localhost:4222
+users_db
 ```
 
-### JWT Authentication
-
-The login endpoint generates a JWT access token.
-
-Protected endpoints require:
+The User Service connects to MySQL using:
 
 ```text
-Authorization: Bearer <JWT_TOKEN>
+mysql+asyncmy
 ```
 
-### Password Protection
-
-User passwords are protected before being stored and are not returned in API responses.
-
-### Environment Variables
-
-Sensitive configuration should be provided through environment variables.
-
-Example:
-
-```powershell
-$env:NATS_URL="nats://microservice:MicroService@2026@localhost:4222"
-```
-
-Do not commit `.env` files or other secrets to GitHub.
+The required database tables are prepared by the User Service during startup.
 
 ---
 
-## Reliability
+# Testing
 
-The system uses NATS JetStream for reliable event delivery.
-
-Reliability features include:
-
-- Persistent event storage
-- Durable consumer
-- Explicit message acknowledgement
-- Failure handling
-- Event redelivery when messages are not acknowledged
-
-The Notification Service acknowledges a message only after successful processing.
-
----
-
-## Error Handling
-
-The system handles common errors including:
-
-- Duplicate user registration
-- Invalid login credentials
-- Invalid JWT tokens
-- NATS connection failures
-- Invalid event data
-- Notification processing failures
-- Request validation errors
-
-Example duplicate user response:
-
-```json
-{
-    "error": "User already exists"
-}
-```
-
----
-
-## Testing
-
-A test script is included in the project root:
+The repository contains:
 
 ```text
 test_register.py
@@ -612,130 +724,88 @@ Run:
 python test_register.py
 ```
 
-Successful response:
-
-```json
-{
-    "id": "user-id",
-    "email": "test@example.com"
-}
-```
-
-If the user already exists:
-
-```json
-{
-    "error": "User already exists"
-}
-```
-
----
-
-## End-to-End Testing
-
-1. Start the NATS Server.
-2. Start the User Service.
-3. Start the Notification Service.
-4. Start the API Gateway.
-5. Open `http://127.0.0.1:8000/docs`.
-6. Register a new user.
-7. Check the User Service terminal.
-8. Verify `user.created` is published.
-9. Check the Notification Service terminal.
-10. Verify the event is received.
-11. Verify the message is acknowledged.
-12. Login using the registered credentials.
-13. Copy the JWT access token.
-14. Use the token to access `/api/v1/user/profile`.
-15. Verify the protected endpoint returns the user information.
-
----
-
-## Verified Functionality
-
-- User Service
-- Notification Service
-- API Gateway
-- NATS Server
-- NATS authentication
-- NATS JetStream
-- NATS Request/Reply
-- NATS Publish/Subscribe
-- Durable JetStream consumer
-- User registration
-- Duplicate user handling
-- User creation events
-- Notification event consumption
-- Message acknowledgement
-- JWT authentication
-- Protected profile endpoint
-- Health check endpoint
-- Swagger API documentation
-- Error handling
-
----
-
-## GitHub Submission
-
-Before pushing the project to GitHub, make sure sensitive files are excluded.
-
-Recommended `.gitignore`:
+The project can also be tested through the FastAPI Swagger interface:
 
 ```text
-venv/
-__pycache__/
-*.pyc
+http://127.0.0.1:8000/docs
+```
+
+Recommended test flow:
+
+1. Start NATS.
+2. Start User Service.
+3. Start Notification Service.
+4. Start API Gateway.
+5. Open the frontend.
+6. Register a new user.
+7. Verify the User Service receives the request.
+8. Verify the user is stored in MySQL.
+9. Verify the `user.created` event is published.
+10. Verify the Notification Service receives the event.
+11. Verify `Message acknowledged` appears.
+12. Login through the frontend.
+13. Access the protected profile.
+14. Check Gateway Health.
+
+---
+
+# Git / Security
+
+The following files are intentionally excluded from GitHub:
+
+```text
 .env
+*.env
+nats.conf
+venv/
+.venv/
 nats-data/
 ```
 
-The repository should contain:
+Safe example files are included:
 
 ```text
-Source Code
-README.md
-nats.conf.example
-test_register.py
-requirements.txt
-.gitignore
 .env.example
+nats.conf.example
 ```
 
----
-
-## Assignment Requirements
-
-| Requirement | Status |
-|---|---|
-| User Service | Implemented |
-| Notification Service | Implemented |
-| API Gateway | Implemented |
-| NATS Message Broker | Implemented |
-| NATS Request/Reply | Implemented |
-| NATS Publish/Subscribe | Implemented |
-| No REST between backend services | Implemented |
-| No WebSockets between backend services | Implemented |
-| Asynchronous communication | Implemented |
-| NATS JetStream | Implemented |
-| NATS authentication | Implemented |
-| Durable consumer | Implemented |
-| Message acknowledgement | Implemented |
-| Failure handling | Implemented |
-| JWT authentication | Implemented |
-| Error handling | Implemented |
-| API documentation | Implemented |
-| Architecture diagram | Included |
+This prevents local credentials and authentication configuration from being committed to the repository.
 
 ---
 
-## Conclusion
+# Stopping the Project
 
-This project demonstrates an event-driven microservices architecture using Python, FastAPI, NATS, and NATS JetStream.
+Stop each running service with:
 
-The API Gateway handles client-facing HTTP requests, the User Service handles user operations, and the Notification Service consumes user creation events asynchronously through NATS JetStream.
+```text
+Ctrl + C
+```
 
-The architecture provides separation of responsibilities, authenticated inter-service communication, reliable event delivery, and JWT-protected API access.
+Stop:
+
+1. API Gateway
+2. Notification Service
+3. User Service
+4. NATS Server
+
+The frontend can simply be closed.
 
 ---
 
-Developed as part of an Internshala Backend Development internship assignment.
+# Repository
+
+GitHub:
+
+https://github.com/Manjunath9346/microservices-system
+
+---
+
+# Assignment
+
+This project was developed as part of an Internshala Backend Development assignment.
+
+---
+
+## Built With
+
+Python • FastAPI • NATS • NATS JetStream • MySQL • JWT • HTML • CSS • JavaScript
