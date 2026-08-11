@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Microservices Control Panel</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- HEADER -->
+    <header class="header">
+
+        <div>
+            <div class="eyebrow">BACKEND MICROSERVICES</div>
+
+            <h1>Microservices Control Panel</h1>
+
+            <p class="subtitle">
+                FastAPI · NATS · JetStream · JWT
+            </p>
+        </div>
+
+        <div id="healthBadge" class="health-badge">
+            <span class="health-dot"></span>
+            Checking...
+        </div>
+
+    </header>
+
+
+    <!-- ARCHITECTURE -->
+    <section class="hero">
+
+        <span class="tag">
+            EVENT-DRIVEN ARCHITECTURE
+        </span>
+
+        <h2>
+            Manage your microservices from one interface.
+        </h2>
+
+        <p>
+            Register and authenticate users, access protected profile
+            information, and monitor the API Gateway.
+        </p>
+
+
+        <div class="architecture">
+
+            <div class="architecture-node">
+                Browser
+            </div>
+
+            <span>→</span>
+
+            <div class="architecture-node">
+                API Gateway :8000
+            </div>
+
+            <span>→ NATS →</span>
+
+            <div class="architecture-node">
+                User Service
+            </div>
+
+        </div>
+
+
+        <div class="event-flow">
+
+            <span>User Created</span>
+
+            <span>→</span>
+
+            <span>NATS JetStream</span>
+
+            <span>→</span>
+
+            <span>Notification Service</span>
+
+        </div>
+
+    </section>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="grid">
+
+
+        <!-- REGISTER -->
+        <section class="card">
+
+            <div class="section-label">
+                ACCOUNT
+            </div>
+
+            <h3>
+                Register
+            </h3>
+
+
+            <form id="registerForm">
+
+                <label for="registerEmail">
+                    Email
+                </label>
+
+                <input
+                    id="registerEmail"
+                    type="email"
+                    placeholder="you@example.com"
+                    required
+                >
+
+
+                <label for="registerPassword">
+                    Password
+                </label>
+
+                <input
+                    id="registerPassword"
+                    type="password"
+                    placeholder="Your password"
+                    required
+                >
+
+
+                <button type="submit">
+                    Create Account
+                </button>
+
+            </form>
+
+
+            <div id="registerResult" class="result"></div>
+
+        </section>
+
+
+
+        <!-- LOGIN -->
+        <section class="card">
+
+            <div class="section-label">
+                AUTHENTICATION
+            </div>
+
+            <h3>
+                Login
+            </h3>
+
+
+            <form id="loginForm">
+
+                <label for="loginEmail">
+                    Email
+                </label>
+
+                <input
+                    id="loginEmail"
+                    type="email"
+                    placeholder="you@example.com"
+                    required
+                >
+
+
+                <label for="loginPassword">
+                    Password
+                </label>
+
+                <input
+                    id="loginPassword"
+                    type="password"
+                    placeholder="Your password"
+                    required
+                >
+
+
+                <button type="submit">
+                    Login
+                </button>
+
+            </form>
+
+
+            <div id="loginResult" class="result"></div>
+
+        </section>
+
+
+
+        <!-- PROFILE -->
+        <section class="card">
+
+            <div class="card-header">
+
+                <div>
+
+                    <div class="section-label">
+                        PROTECTED RESOURCE
+                    </div>
+
+                    <h3>
+                        Profile
+                    </h3>
+
+                </div>
+
+
+                <button
+                    id="logoutBtn"
+                    class="secondary small"
+                >
+                    Logout
+                </button>
+
+            </div>
+
+
+            <div
+                id="profileEmpty"
+                class="empty"
+            >
+                Login first to access the protected profile.
+            </div>
+
+
+            <div
+                id="profileData"
+                class="profile-data hidden"
+            ></div>
+
+
+            <button
+                id="profileBtn"
+                class="secondary"
+            >
+                Get Profile
+            </button>
+
+        </section>
+
+
+
+        <!-- HEALTH -->
+        <section class="card">
+
+            <div class="card-header">
+
+                <div>
+
+                    <div class="section-label">
+                        SYSTEM
+                    </div>
+
+                    <h3>
+                        Gateway Health
+                    </h3>
+
+                </div>
+
+
+                <button
+                    id="refreshHealth"
+                    class="secondary small"
+                >
+                    Refresh
+                </button>
+
+            </div>
+
+
+            <div class="health-row">
+
+                <span>
+                    API Gateway
+                </span>
+
+                <strong id="healthText">
+                    Checking...
+                </strong>
+
+            </div>
+
+
+            <div class="health-row">
+
+                <span>
+                    Gateway URL
+                </span>
+
+                <code>
+                    127.0.0.1:8000
+                </code>
+
+            </div>
+
+        </section>
+
+
+
+        <!-- NOTIFICATION SERVICE -->
+
+        <section class="card">
+
+            <div class="card-header">
+
+                <div>
+
+                    <div class="section-label">
+                        EVENT PROCESSING
+                    </div>
+
+                    <h3>
+                        Notification Service
+                    </h3>
+
+                </div>
+
+                <button
+                    id="refreshNotification"
+                    class="secondary small"
+                >
+                    Refresh
+                </button>
+
+            </div>
+
+
+            <div class="notification-status">
+
+                <div class="status-indicator">
+
+                    <span
+                        id="notificationDot"
+                        class="status-dot"
+                    ></span>
+
+                    <strong id="notificationStatus">
+                        Checking...
+                    </strong>
+
+                </div>
+
+            </div>
+
+
+            <div class="notification-row">
+
+                <span>
+                    NATS Subject
+                </span>
+
+                <code>
+                    events.user.created
+                </code>
+
+            </div>
+
+
+            <div class="notification-row">
+
+                <span>
+                    Last Event
+                </span>
+
+                <strong id="lastNotificationEvent">
+                    No events yet
+                </strong>
+
+            </div>
+
+
+            <div class="notification-row">
+
+                <span>
+                    Email
+                </span>
+
+                <strong id="lastNotificationEmail">
+                    No notification yet
+                </strong>
+
+            </div>
+
+
+            <div class="notification-row">
+
+                <span>
+                    Processing Status
+                </span>
+
+                <strong id="lastNotificationStatus">
+                    Waiting for events
+                </strong>
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <footer>
+
+        Microservices System ·
+        API Gateway + User Service + Notification Service
+
+    </footer>
+
+</div>
+
+
+<script src="app.js"></script>
+
+</body>
+</html>

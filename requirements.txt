@@ -1,0 +1,9 @@
+fastapi>=0.139.0
+uvicorn[standard]>=0.34.0
+nats-py>=2.9.0
+sqlalchemy>=2.0.36
+asyncmy>=0.2.9
+pyjwt>=2.10.1
+passlib[bcrypt]>=1.7.4
+python-dotenv>=1.0.1
+pydantic>=2.13.0
